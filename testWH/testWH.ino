@@ -11,7 +11,6 @@ void setup()
   gWaterHeaterSerial.begin();
 }
 
-
 bool processCommand(const char *pCmd)
 {
   if (strcmp(pCmd, "ReadServerID"))
@@ -24,14 +23,17 @@ bool processCommand(const char *pCmd)
     gWhModBus.readBank3(gWaterHeaterSerial);
     return true;
   }
-  return false;
+ else if (strcmp(pCmd, "ReadBank0"))
+  {
+    gWhModBus.readBank0(gWaterHeaterSerial);
+    return true;
+  }  return false;
 }
 
 void loop()
 {
-
-  static char sendbuffer[62];
-  static int sendlength = 0;
+  static char serialBuffer[62];
+  static int serialBufferLength = 0;
   auto now = millis();
 
   if (Serial.available() > 0)
@@ -40,23 +42,23 @@ void loop()
 
     if (input != '\r') // not a carriage return
     {
-      sendbuffer[sendlength] = input;
-      sendlength++;
+      serialBuffer[serialBufferLength] = input;
+      serialBufferLength++;
     }
 
     // If the input is a carriage return, or the buffer is full:
     bool eol = (input == '\r') || (input == '\n');
 
-    if (eol || (sendlength == sizeof(sendbuffer) - 1)) // CR or buffer full
+    if (eol || (serialBufferLength == sizeof(serialBuffer) - 1)) // CR or buffer full
     {
-      sendbuffer[sendlength] = 0;
-      if (processCommand(sendbuffer))
+      serialBuffer[serialBufferLength] = 0;
+      if (processCommand(serialBuffer))
       {
-        Serial.print(sendbuffer);
+        Serial.print(serialBuffer);
         Serial.println(" command accepted.");
       }
       Serial.println("ready");
-      sendlength = 0; // reset the packet
+      serialBufferLength = 0; // reset the packet
     }
   }
 

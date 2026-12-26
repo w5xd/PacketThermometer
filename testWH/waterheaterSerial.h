@@ -1,7 +1,7 @@
 #pragma once
 
 struct WaterHeaterSerial
-{    // inspired by
+{   // inspired by
     // https://github.com/RoussLabs/ESPHomeWaterHeaterReader
     static const int TX_BITNUM;
     static const int RX_BITNUM;
@@ -35,18 +35,17 @@ struct WaterHeaterSerial
 protected:
     static const uint16_t STOP_TX;
     static const uint16_t PRESET_TX;
+    static const int PRE_HOLD_TX_HIGH_MSEC;
     enum State_t
     {
         STATE_IDLE,
         STATE_TX,
         STATE_RX
     };
-    enum
-    {
-        BUFFER_MAX = 64
-    };
+    enum    { BUFFER_MAX = 64 };
     State_t m_State;
-    volatile uint16_t m_txRxBuffer[BUFFER_MAX]; // must be no larger than 255
+    volatile uint16_t m_txRxBuffer[BUFFER_MAX]; // indexed by uint8_t, so no larger than 255
+
     // buffer EMPTY is when m_txWritePos == m_txReadPos
     // buffer FULL is when m_txWritePos + 1 == m_txReadPos
     uint8_t m_txWritePos;
@@ -71,7 +70,7 @@ protected:
         TCNT1 = 0;  // start from BOTTOM
 
         OCR1A = BIT_PERIOD;
-        OCR1B = BIT_PERIOD_IRDA;
+        OCR1B = BIT_PERIOD_IRDA;    // 3/16 period defined by IRDA
 
         TIFR1 = (1 << OCF1A) | (1 << OCF1B);    // clear any pending flags
         TIMSK1 = (1 << OCIE1A) | (1 << OCIE1B); // enable both compare-match IRQs
@@ -95,6 +94,7 @@ protected:
         TCCR1B = 0;                          // stop timer (CS = 0)
         TIFR1 = (1 << OCF1A) | (1 << OCF1B); // clear flags
     }
+
     static void stopTimer1DualIRQ()
     {
         cli();
@@ -104,9 +104,10 @@ protected:
 
     static void rxIRDASetupOn()
     {
-        PCMSK1 |= (1 << RX_BITNUM); // enable RX_BITNUM in the group, PCINT12, PORTC, SDA, A4, D18
+        PCMSK1 |= (1 << RX_BITNUM); // enable RX_BITNUM in the pin change interrupt
         PCICR |= (1 << PCIE1);      // PORTC input mask enable
     }
+
     static void rxIRDASetupOff()
     {
         PCICR &= ~(1 << PCIE1);

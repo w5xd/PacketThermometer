@@ -3,10 +3,13 @@
 
 const int WaterHeaterSerial::TX_BITNUM = 1;                                                           // PORTC: D15 on Pro Mini
 const int WaterHeaterSerial::RX_BITNUM = 2;                                                           // PROTC: D16 on Pro Mini
-const unsigned WaterHeaterSerial::BIT_PERIOD = -1 + static_cast<unsigned>(417LL * F_CPU / 8000000LL); // bit period (417 µs @ 8 MHz)
+static_assert(8000000LL == 8000000L, "long datatype must hold F_CPU");
+const unsigned WaterHeaterSerial::BIT_PERIOD = -1 + static_cast<unsigned>(417LL * F_CPU / 8000000L); // bit period (417 µs @ 8 MHz)
 const unsigned WaterHeaterSerial::BIT_PERIOD_IRDA = -1 + static_cast<unsigned>(0.5f + (BIT_PERIOD + 1) * 3.f / 16.f);
-const uint16_t WaterHeaterSerial::STOP_TX = 1;
-const uint16_t WaterHeaterSerial::PRESET_TX = 0b110u << 8;
+const uint16_t WaterHeaterSerial::STOP_TX = 1;  // stopping pattern. right shift until see this
+const uint16_t WaterHeaterSerial::PRESET_TX = 0b110u /* left->right: stopping pattern, one stop bit, initial parity bit*/
+            << 8; 
+const int WaterHeaterSerial::PRE_HOLD_TX_HIGH_MSEC = 10;
 
 WaterHeaterSerial gWaterHeaterSerial;
 
@@ -60,14 +63,14 @@ void WaterHeaterSerial::changeState(State_t s)
             PORTC &= ~(1 << TX_BITNUM); // OUTPUT IDLE is LOW
             break;
 
-        case STATE_RX: // Retains TX_BITNUM from prior state
+        case STATE_RX: // Retains TX_BITNUM output from prior state
             rxIRDASetupOn();
             break;
 
         case STATE_TX:
-            startTimer1DualIRQ();
             PORTC |= 1 << TX_BITNUM; // OUTPUT IDLES HIGH IN TX MODE
-            delay(10);               // hold ON for a moment
+            delay(PRE_HOLD_TX_HIGH_MSEC);               // hold ON for a moment before shifting bits
+            startTimer1DualIRQ();
             break;
         }
         m_State = s;
@@ -88,7 +91,7 @@ bool WaterHeaterSerial::write(const uint8_t *p, int c)
             nextTxWritePos = 0;
         m_txRxBuffer[txWritePos] = nextTxChar(*p++);
         while (nextTxWritePos == m_txReadPos) // buffer is full
-            ;
+            ;   // wait for interrupt to run
         m_txWritePos = nextTxWritePos;
     }
     return true;
@@ -110,8 +113,8 @@ uint16_t WaterHeaterSerial::nextTxChar(uint8_t next)
     uint16_t txChar = next;
     auto par = parity(next);
     txChar |= static_cast<uint16_t>(par) << 8;
-    txChar |= PRESET_TX;
-    txChar <<= 1;
+    txChar |= PRESET_TX; // STOP bit(s) and stopping pattern
+    txChar <<= 1; // start bit is LSB and is zero
     return txChar;
 }
 
@@ -132,13 +135,12 @@ bool WaterHeaterSerial::available()
 }
 
 uint16_t WaterHeaterSerial::read()
-{
+{   // caller's responsibility to call available() beforehand
     auto ret = m_txRxBuffer[m_rxReadPos++];
     if (m_rxReadPos >= BUFFER_MAX)
         m_rxReadPos = 0;
     auto par = parity(ret);
     return ret ^ static_cast<uint16_t>(par) << 8;
-    ;
 }
 
 uint16_t WaterHeaterSerial::gTxChar = WaterHeaterSerial::STOP_TX;
@@ -176,13 +178,13 @@ void WaterHeaterSerial::onCOMPA() // at interrupt level!
             auto p = PINC;
             m_rxChar >>= 1;
             if (p & (1 << RX_BITNUM))
-                m_rxChar &= ~0x8000;
+                m_rxChar &= ~0x8000; // opposite polarity of txChar above....
             else
-                m_rxChar |= 0x8000;
+                m_rxChar |= 0x8000; // ...cuz the water heater controller inverts TX only
             m_rxBitCount++;
         }
         if (m_rxBitCount == 10)
-        {
+        {   // There were 11 reads of PINC. The zeroth was the start bit
             auto rxWritePos = m_rxWritePos;
             m_txRxBuffer[rxWritePos++] = m_rxChar >> 6;
             if (rxWritePos >= BUFFER_MAX)
