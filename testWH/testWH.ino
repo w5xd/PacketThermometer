@@ -13,21 +13,22 @@ void setup()
 
 bool processCommand(const char *pCmd)
 {
-  if (strcmp(pCmd, "ReadServerID"))
+  if (0 == strcmp(pCmd, "ReadServerID"))
   {
     gWhModBus.readServerID(gWaterHeaterSerial);
     return true;
   }
-  else if (strcmp(pCmd, "ReadBank3"))
+  else if (0 == strcmp(pCmd, "ReadBank3"))
   {
     gWhModBus.readBank3(gWaterHeaterSerial);
     return true;
   }
- else if (strcmp(pCmd, "ReadBank0"))
+  else if (0 == strcmp(pCmd, "ReadBank0"))
   {
     gWhModBus.readBank0(gWaterHeaterSerial);
     return true;
-  }  return false;
+  }
+  return false;
 }
 
 void loop()
@@ -39,16 +40,13 @@ void loop()
   if (Serial.available() > 0)
   {
     char input = Serial.read();
-
-    if (input != '\r') // not a carriage return
+    bool eol = (input == '\r') || (input == '\n');
+    if (!eol) // not a carriage return
     {
       serialBuffer[serialBufferLength] = input;
       serialBufferLength++;
     }
-
     // If the input is a carriage return, or the buffer is full:
-    bool eol = (input == '\r') || (input == '\n');
-
     if (eol || (serialBufferLength == sizeof(serialBuffer) - 1)) // CR or buffer full
     {
       serialBuffer[serialBufferLength] = 0;

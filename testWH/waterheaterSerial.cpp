@@ -1,20 +1,24 @@
 #include <Arduino.h>
 #include "waterheaterSerial.h"
 
-const int WaterHeaterSerial::TX_BITNUM = 1;                                                           // PORTC: D15 on Pro Mini
-const int WaterHeaterSerial::RX_BITNUM = 2;                                                           // PROTC: D16 on Pro Mini
+const int WaterHeaterSerial::TX_BITNUM = 1;                                                           // PORTC: D15, A1 on Pro Mini
+const int WaterHeaterSerial::RX_BITNUM = 2;                                                           // PROTC: D16, A2 on Pro Mini
 static_assert(8000000LL == 8000000L, "long datatype must hold F_CPU");
 const unsigned WaterHeaterSerial::BIT_PERIOD = -1 + static_cast<unsigned>(417LL * F_CPU / 8000000L); // bit period (417 µs @ 8 MHz)
 const unsigned WaterHeaterSerial::BIT_PERIOD_IRDA = -1 + static_cast<unsigned>(0.5f + (BIT_PERIOD + 1) * 3.f / 16.f);
 const uint16_t WaterHeaterSerial::STOP_TX = 1;  // stopping pattern. right shift until see this
 const uint16_t WaterHeaterSerial::PRESET_TX = 0b110u /* left->right: stopping pattern, one stop bit, initial parity bit*/
             << 8; 
-const int WaterHeaterSerial::PRE_HOLD_TX_HIGH_MSEC = 10;
+const int WaterHeaterSerial::PRE_HOLD_TX_HIGH_MSEC = 250;
+
+
+volatile uint16_t WaterHeaterSerial::gTxChar = WaterHeaterSerial::STOP_TX;
 
 WaterHeaterSerial gWaterHeaterSerial;
 
 WaterHeaterSerial::WaterHeaterSerial()
-    : m_State(STATE_IDLE), m_txWritePos(0), m_txReadPos(0), m_rxWritePos(0), m_rxReadPos(0), m_rxBitCount(0), m_rxChar(0)
+    : m_State(STATE_IDLE), m_txWritePos(0), m_txReadPos(0)
+    , m_rxWritePos(0), m_rxReadPos(0), m_rxBitCount(0), m_rxChar(0)
 {
 }
 
@@ -73,8 +77,8 @@ void WaterHeaterSerial::changeState(State_t s)
             startTimer1DualIRQ();
             break;
         }
-        m_State = s;
     }
+    m_State = s;
 }
 
 // write
@@ -123,8 +127,8 @@ bool WaterHeaterSerial::flush() // wait for end
     if (m_State != STATE_TX)
         return false;
     auto txWritePos = m_txWritePos;
-    while (txWritePos != m_txReadPos)
-        ;
+    while (txWritePos != m_txReadPos);
+    while (gTxChar != STOP_TX);
     return true;
 }
 
@@ -142,8 +146,6 @@ uint16_t WaterHeaterSerial::read()
     auto par = parity(ret);
     return ret ^ static_cast<uint16_t>(par) << 8;
 }
-
-uint16_t WaterHeaterSerial::gTxChar = WaterHeaterSerial::STOP_TX;
 
 void WaterHeaterSerial::onCOMPA() // at interrupt level!
 {                                 // 2400 baud primary

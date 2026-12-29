@@ -50,7 +50,7 @@ protected:
     // buffer FULL is when m_txWritePos + 1 == m_txReadPos
     uint8_t m_txWritePos;
     volatile uint8_t m_txReadPos;
-    static uint16_t gTxChar;
+    static volatile uint16_t gTxChar;
 
     volatile uint8_t m_rxWritePos;
     uint8_t m_rxReadPos;

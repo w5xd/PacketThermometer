@@ -46,7 +46,7 @@ struct WaterHeaterModBus : public WaterHeaterModBusConstants
         whSerial.flush();
         // RX
         whSerial.setIrdaDirection(SERIALWH::RX);
-        uint8_t resp[14]; // FIXME. 
+        uint8_t resp[14]; // FIXME.
         int len = 0;
         auto start = millis();
         while (millis() - start <= 10000 && len < sizeof(resp))
@@ -65,7 +65,7 @@ struct WaterHeaterModBus : public WaterHeaterModBusConstants
     }
 
     void readBank3(SERIALWH &whSerial)
-    {   // Build request
+    { // Build request
         uint8_t req[8];
         req[0] = MODBUS_ADDR;
         req[1] = FC_READ_INPUT;
@@ -135,6 +135,4 @@ struct WaterHeaterModBus : public WaterHeaterModBusConstants
         whSerial.setIrdaDirection(SERIALWH::IDLE);
         Serial.println(" water heater read complete");
     }
-
-
 };
