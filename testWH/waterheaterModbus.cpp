@@ -9,3 +9,4 @@ const uint16_t WaterHeaterModBusConstants::BANK0_START = 0;
 const uint16_t WaterHeaterModBusConstants::BANK0_COUNT = 15; 
 const uint16_t WaterHeaterModBusConstants::BANK3_START = 3; 
 const uint16_t WaterHeaterModBusConstants::BANK3_COUNT = 8; 
+const unsigned WaterHeaterModBusConstants::RX_TIMEOUT_MSEC = 10000;
