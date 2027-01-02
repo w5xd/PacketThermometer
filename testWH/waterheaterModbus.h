@@ -41,33 +41,25 @@ struct WaterHeaterModBus : public WaterHeaterModBusConstants
         uint16_t crc = modbusCrc(req, 2);
         req[2] = crc & 0xFF;
         req[3] = (crc >> 8) & 0xFF;
-        for (int i = 0; i < 2; i++) // try twice
-        {   // TX
-            whSerial.setIrdaDirection(SERIALWH::TX);
-            whSerial.write(req, sizeof(req));
-            whSerial.flush();
-            // RX
-            whSerial.setIrdaDirection(SERIALWH::RX);
-            uint8_t resp[14]; // FIXME.
-            int len = 0;
-            auto start = millis();
-            while (millis() - start <= RX_TIMEOUT_MSEC && len < sizeof(resp))
-                while (whSerial.available())
-                    resp[len++] = whSerial.read();
-            Serial.println("SERVER ID:");
-            for (int i = 0; i < len; i++)
-            {
-                if (i != 0)
-                    Serial.print(" ");
-                Serial.print("0x");
-                Serial.print((int)resp[i], HEX);
-            }
-            if (len > 0)
-                break;
-            
+        whSerial.setIrdaDirection(SERIALWH::TX);
+        whSerial.write(req, sizeof(req));
+        whSerial.flush();
+        // RX
+        whSerial.setIrdaDirection(SERIALWH::RX);
+        uint8_t resp[14]; // FIXME.
+        int len = 0;
+        auto start = millis();
+        while (millis() - start <= RX_TIMEOUT_MSEC && len < sizeof(resp))
+            while (whSerial.available())
+                resp[len++] = whSerial.read();
+        Serial.println("SERVER ID:");
+        for (int i = 0; i < len; i++)
+        {
+            if (i != 0)
+                Serial.print(" ");
+            Serial.print("0x");
+            Serial.print((int)resp[i], HEX);
         }
-        whSerial.setIrdaDirection(SERIALWH::IDLE);
-        Serial.println(" water heater read complete");
     }
 
     void readBank3(SERIALWH &whSerial)
